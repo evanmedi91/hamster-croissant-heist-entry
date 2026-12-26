@@ -1,145 +1,163 @@
 #!/usr/bin/env python3
-"""The Great Croissant Heist - a tiny hamster dragging a giant croissant
-across a kitchen counter, wordless, drawn procedurally with PIL.
-Writes /output/entry.png (or $MAKEFUN_OUTPUT_DIR/entry.png), 1024x1024."""
+# The Great Croissant Heist: a bandana hamster drags off a giant croissant.
+# Rebuilt entry program; draws one wordless 1024x1024 picture with PIL.
 import math
 import os
-import random
+from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
-W = H = 1024
-random.seed(3827)
-img = Image.new("RGB", (W, H), (246, 226, 196))
-d = ImageDraw.Draw(img, "RGBA")
+SIZE = 1024
+WALL = (214, 232, 222)
+TILE = (196, 220, 208)
+COUNTER = (222, 190, 150)
+COUNTER_EDGE = (188, 150, 108)
+FUR = (240, 178, 106)
+FUR_DARK = (214, 140, 78)
+BELLY = (255, 240, 216)
+PINK = (246, 164, 164)
+BANDANA = (70, 110, 170)
+CRUST = (216, 144, 64)
+CRUST_DARK = (182, 108, 42)
+CRUST_LIGHT = (244, 188, 104)
 
-# cozy kitchen wall, window with morning light
-for y in range(0, 640):
-    t = y / 640
-    d.line([(0, y), (W, y)], fill=(int(250 - 26 * t), int(232 - 30 * t), int(198 - 34 * t)))
-d.rounded_rectangle([640, 84, 946, 420], 18, fill=(196, 226, 240))
-d.rounded_rectangle([640, 84, 946, 420], 18, outline=(150, 104, 66), width=14)
-d.line([(793, 84), (793, 420)], fill=(150, 104, 66), width=10)
-d.line([(640, 252), (946, 252)], fill=(150, 104, 66), width=10)
-d.ellipse([676, 116, 760, 200], fill=(255, 232, 150))
-for (cx, cy) in [(850, 150), (900, 320), (716, 330)]:
-    d.ellipse([cx - 52, cy - 22, cx + 52, cy + 22], fill=(255, 252, 246))
-# hanging utensils and shelf jars on the left
-d.rectangle([60, 300, 470, 316], fill=(150, 104, 66))
-for i, jx in enumerate(range(88, 450, 92)):
-    col = [(214, 140, 84), (140, 178, 150), (226, 190, 110), (190, 120, 130)][i % 4]
-    d.rounded_rectangle([jx, 224, jx + 62, 300], 12, fill=col)
-    d.rectangle([jx + 10, 210, jx + 52, 228], fill=(110, 76, 48))
-for ux in (120, 210, 300):
-    d.line([(ux, 430), (ux, 520)], fill=(140, 146, 154), width=10)
-    d.ellipse([ux - 26, 516, ux + 26, 572], fill=(178, 184, 192))
 
-# counter top and front
-d.rectangle([0, 640, W, 700], fill=(196, 140, 92))
-d.rectangle([0, 700, W, H], fill=(164, 108, 66))
-for x in range(40, W, 150):
-    d.line([(x, 700), (x - 30, H)], fill=(138, 88, 52), width=5)
-# flour dust and crumb trail behind the croissant
-for _ in range(90):
-    fx = random.randint(60, 700)
-    fy = random.randint(660, 740)
-    r = random.randint(3, 12)
-    d.ellipse([fx - r, fy - r // 2, fx + r, fy + r // 2], fill=(252, 248, 238, 170))
-for i in range(14):
-    cx = 640 - i * 34
-    cy = 742 + (i % 3) * 12
-    d.ellipse([cx, cy, cx + 16, cy + 10], fill=(214, 158, 88))
+def blob(draw, box, fill):
+    draw.ellipse(box, fill=fill)
 
-# ---- the giant croissant (right, being dragged leftwards) -----------------
-# layered crescent: overlapping golden lobes tapering to both tips
-lobes = [
-    (838, 548, 118, 166), (758, 592, 138, 188), (666, 618, 128, 176),
-    (582, 632, 104, 148), (512, 640, 76, 112), (460, 644, 48, 76),
-]
-for (cx, cy, rx, ry) in reversed(lobes):
-    d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(222, 152, 74))
-    d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], outline=(178, 108, 48), width=7)
-    d.arc([cx - rx + 18, cy - ry + 22, cx + rx - 18, cy + ry - 40], 200, 330,
-          fill=(246, 196, 118), width=14)
-# baked ridges and flaky highlights
-for (cx, cy, rx, ry) in lobes:
-    d.arc([cx - rx + 34, cy - ry + 46, cx + rx - 34, cy + ry - 70], 205, 325,
-          fill=(196, 124, 58), width=9)
-for _ in range(46):
-    fx = random.randint(480, 920)
-    fy = random.randint(440, 700)
-    d.line([(fx, fy), (fx + 22, fy - 8)], fill=(250, 214, 146), width=6)
-# far tip curling up
-d.ellipse([884, 452, 972, 560], fill=(214, 140, 66))
-d.ellipse([884, 452, 972, 560], outline=(178, 108, 48), width=7)
-d.arc([902, 472, 956, 542], 200, 340, fill=(246, 196, 118), width=11)
-# drag shadow under croissant
-d.ellipse([430, 742, 970, 800], fill=(120, 76, 44, 110))
 
-# rope harness from hamster to croissant tip
-d.line([(356, 690), (452, 664)], fill=(150, 110, 70), width=10)
-d.line([(356, 716), (452, 692)], fill=(150, 110, 70), width=10)
-for t in range(0, 101, 14):
-    x = 356 + t * 0.96
-    d.line([(x, 690 - t * 0.26), (x + 12, 716 - t * 0.24)], fill=(178, 138, 92), width=5)
+def croissant(draw, cx, cy, angle=-0.32):
+    # a fat crescent built from overlapping golden segments
+    segments = [(-300, 70, 74), (-218, 8, 104), (-118, -34, 128),
+                (0, -48, 142), (118, -34, 128), (218, 8, 104),
+                (300, 70, 74)]
+    for (dx, dy, r) in segments:
+        x = cx + dx * math.cos(angle) - dy * math.sin(angle)
+        y = cy + dx * math.sin(angle) + dy * math.cos(angle)
+        blob(draw, [x - r, y - r * 0.82, x + r, y + r * 0.82], CRUST)
+    for (dx, dy, r) in segments:
+        x = cx + dx * math.cos(angle) - dy * math.sin(angle)
+        y = cy + dx * math.sin(angle) + dy * math.cos(angle)
+        blob(draw, [x - r * 0.72, y - r * 0.72, x + r * 0.55, y + r * 0.4],
+             CRUST_LIGHT)
+        draw.arc([x - r * 0.8, y - r * 0.66, x + r * 0.8, y + r * 0.66],
+                 start=200, end=340, fill=CRUST_DARK, width=9)
+    # flaky score marks
+    for (dx, dy) in [(-160, -52), (-40, -84), (84, -70), (196, -26)]:
+        x = cx + dx * math.cos(angle) - dy * math.sin(angle)
+        y = cy + dx * math.sin(angle) + dy * math.cos(angle)
+        draw.line([(x - 34, y + 16), (x + 34, y - 16)], fill=CRUST_DARK,
+                  width=10)
 
-# ---- the tiny hamster (left), leaning into the pull ------------------------
-hx, hy = 268, 690
-d.ellipse([hx - 120, hy + 66, hx + 130, hy + 104], fill=(120, 76, 44, 110))  # shadow
-# body tilted forward, haunches braced
-d.ellipse([hx - 118, hy - 96, hx + 96, hy + 84], fill=(238, 196, 150))
-d.ellipse([hx - 118, hy - 96, hx + 30, hy + 84], fill=(250, 226, 192))  # pale belly side
-d.ellipse([hx - 60, hy - 118, hx + 96, hy + 30], fill=(244, 206, 162))  # head mass
-# back stripe
-d.arc([hx - 112, hy - 100, hx + 92, hy + 80], 150, 300, fill=(206, 150, 96), width=26)
-# ears, one flopped with effort
-d.ellipse([hx - 36, hy - 152, hx + 22, hy - 96], fill=(238, 196, 150))
-d.ellipse([hx - 24, hy - 140, hx + 10, hy - 106], fill=(248, 178, 168))
-d.ellipse([hx + 44, hy - 138, hx + 98, hy - 88], fill=(232, 184, 138))
-d.ellipse([hx + 56, hy - 126, hx + 86, hy - 98], fill=(248, 178, 168))
-# determined face: squeezed-shut eye, gritted teeth, puffed cheek
-d.arc([hx + 34, hy - 74, hx + 84, hy - 34], 200, 340, fill=(90, 60, 44), width=9)
-d.line([(hx + 30, hy - 92), (hx + 82, hy - 78)], fill=(90, 60, 44), width=10)  # brow
-d.ellipse([hx + 66, hy - 44, hx + 92, hy - 24], fill=(240, 150, 150))  # nose
-d.rounded_rectangle([hx + 48, hy - 18, hx + 92, hy + 14], 8, fill=(255, 252, 246))
-d.line([(hx + 48, hy - 2), (hx + 92, hy - 2)], fill=(190, 170, 150), width=4)
-d.line([(hx + 70, hy - 18), (hx + 70, hy + 14)], fill=(190, 170, 150), width=4)
-d.ellipse([hx - 6, hy - 40, hx + 58, hy + 26], fill=(250, 214, 176))  # stuffed cheek
-# front paws gripping the rope, hind feet dug in with skid marks
-d.line([(hx + 66, hy + 8), (hx + 96, hy - 2)], fill=(238, 196, 150), width=30)
-d.ellipse([hx + 78, hy - 20, hx + 116, hy + 14], fill=(250, 226, 192))
-d.line([(hx + 52, hy + 42), (hx + 92, hy + 34)], fill=(232, 184, 138), width=26)
-d.ellipse([hx + 76, hy + 18, hx + 112, hy + 50], fill=(250, 226, 192))
-for (fx, fy) in [(hx - 96, hy + 78), (hx - 30, hy + 88)]:
-    d.ellipse([fx - 34, fy - 16, fx + 40, fy + 16], fill=(250, 226, 192))
-    for toe in range(3):
-        d.line([(fx + 30, fy - 8 + toe * 8), (fx + 48, fy - 10 + toe * 8)],
-               fill=(220, 180, 140), width=5)
-    d.line([(fx - 90, fy + 14), (fx - 34, fy + 10)], fill=(150, 104, 66), width=6)  # skid
-# sweat drops and effort puffs
-for (sx, sy) in [(hx - 70, hy - 130), (hx + 110, hy - 110), (hx - 120, hy - 60)]:
-    d.polygon([(sx - 11, sy), (sx + 11, sy), (sx, sy - 30)], fill=(140, 200, 240))
-    d.ellipse([sx - 12, sy - 4, sx + 12, sy + 18], fill=(140, 200, 240))
-# little bandana knot (heist crew of one)
-d.arc([hx - 58, hy - 122, hx + 100, hy + 6], 180, 320, fill=(196, 70, 66), width=20)
-d.polygon([(hx - 52, hy - 84), (hx - 108, hy - 60), (hx - 60, hy - 40)], fill=(196, 70, 66))
 
-# foreground props: jam jar and butter dish watching the crime
-d.rounded_rectangle([86, 560, 176, 668], 16, fill=(196, 60, 70))
-d.rectangle([96, 536, 166, 564], fill=(150, 104, 66))
-d.ellipse([104, 596, 158, 646], fill=(224, 96, 104))
-d.rounded_rectangle([842, 806, 986, 862], 14, fill=(240, 244, 248))
-d.rounded_rectangle([876, 768, 952, 812], 10, fill=(252, 226, 140))
+def hamster(draw, cx, cy):
+    # tail
+    blob(draw, [cx - 196, cy + 58, cx - 128, cy + 126], BELLY)
+    # hind foot braced on the counter
+    blob(draw, [cx - 150, cy + 128, cx - 36, cy + 178], FUR_DARK)
+    blob(draw, [cx + 52, cy + 132, cx + 168, cy + 180], FUR_DARK)
+    # round body leaning into the pull
+    blob(draw, [cx - 178, cy - 150, cx + 178, cy + 168], FUR)
+    blob(draw, [cx - 104, cy - 34, cx + 122, cy + 158], BELLY)
+    # ears with pink middles
+    for ex in (-118, 104):
+        blob(draw, [cx + ex - 52, cy - 196, cx + ex + 52, cy - 92], FUR)
+        blob(draw, [cx + ex - 28, cy - 172, cx + ex + 28, cy - 116], PINK)
+    # bandana across the forehead, knot flying behind
+    draw.polygon([(cx - 168, cy - 128), (cx + 168, cy - 128),
+                  (cx + 150, cy - 62), (cx - 150, cy - 62)], fill=BANDANA)
+    draw.polygon([(cx - 160, cy - 120), (cx - 268, cy - 168),
+                  (cx - 226, cy - 74)], fill=BANDANA)
+    draw.polygon([(cx - 158, cy - 96), (cx - 252, cy - 92),
+                  (cx - 196, cy - 30)], fill=(92, 134, 196))
+    for (dx, dy) in [(-96, -104), (-20, -92), (58, -106), (122, -90)]:
+        blob(draw, [cx + dx - 10, cy + dy - 10, cx + dx + 10, cy + dy + 10],
+             (255, 255, 255))
+    # determined face
+    for ex in (-64, 64):
+        blob(draw, [cx + ex - 30, cy - 44, cx + ex + 30, cy + 16],
+             (255, 255, 255))
+        blob(draw, [cx + ex - 14, cy - 26, cx + ex + 14, cy + 2],
+             (42, 34, 30))
+        blob(draw, [cx + ex - 5, cy - 22, cx + ex + 5, cy - 12],
+             (255, 255, 255))
+    draw.line([(cx - 98, cy - 58), (cx - 34, cy - 44)], fill=(120, 78, 44),
+              width=10)
+    draw.line([(cx + 98, cy - 58), (cx + 34, cy - 44)], fill=(120, 78, 44),
+              width=10)
+    blob(draw, [cx - 122, cy + 34, cx - 70, cy + 72], PINK)
+    blob(draw, [cx + 70, cy + 34, cx + 122, cy + 72], PINK)
+    blob(draw, [cx - 15, cy + 22, cx + 15, cy + 46], (214, 110, 110))
+    draw.arc([cx - 34, cy + 30, cx + 34, cy + 84], start=20, end=160,
+             fill=(120, 78, 44), width=8)
+    # whiskers
+    for side in (-1, 1):
+        for wy in (30, 48, 66):
+            draw.line([(cx + side * 92, cy + wy),
+                       (cx + side * 196, cy + wy - 14)],
+                      fill=(150, 128, 104), width=5)
+    # front paws gripping a rope
+    draw.line([(cx - 96, cy + 66), (cx - 216, cy + 6)], fill=FUR,
+              width=44, joint="curve")
+    draw.line([(cx - 84, cy + 108), (cx - 208, cy + 48)], fill=FUR_DARK,
+              width=40, joint="curve")
+    blob(draw, [cx - 244, cy - 18, cx - 192, cy + 34], FUR)
+    blob(draw, [cx - 234, cy + 28, cx - 184, cy + 76], FUR_DARK)
 
-# soft vignette
-vig = Image.new("L", (W, H), 0)
-vd = ImageDraw.Draw(vig)
-vd.ellipse([-220, -220, W + 220, H + 220], fill=255)
-vig = vig.filter(ImageFilter.GaussianBlur(140))
-img = Image.composite(img, Image.new("RGB", (W, H), (96, 62, 40)), vig)
 
-out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-os.makedirs(out_dir, exist_ok=True)
-out = os.path.join(out_dir, "entry.png")
-img.save(out, "PNG", optimize=True)
-print("wrote", out, os.path.getsize(out), "bytes")
+def draw_scene():
+    img = Image.new("RGB", (SIZE, SIZE), WALL)
+    d = ImageDraw.Draw(img, "RGBA")
+    for x in range(0, SIZE, 128):
+        d.line([(x, 0), (x, 660)], fill=TILE, width=5)
+    for y in range(0, 660, 128):
+        d.line([(0, y), (SIZE, y)], fill=TILE, width=5)
+    # window with a moon, the heist happens at night
+    d.rounded_rectangle([688, 64, 960, 336], 22, fill=(52, 74, 116))
+    blob(d, [842, 104, 924, 186], (250, 240, 196))
+    blob(d, [818, 96, 892, 172], (52, 74, 116))
+    for (sx, sy) in [(730, 120), (790, 210), (730, 280), (900, 262)]:
+        d.line([(sx - 12, sy), (sx + 12, sy)], fill=(255, 244, 196), width=5)
+        d.line([(sx, sy - 12), (sx, sy + 12)], fill=(255, 244, 196), width=5)
+    d.rounded_rectangle([688, 64, 960, 336], 22, outline=(150, 118, 84),
+                        width=14)
+    d.line([(824, 64), (824, 336)], fill=(150, 118, 84), width=10)
+    # shelf with a jam jar and a mug
+    d.rectangle([56, 300, 430, 326], fill=(170, 130, 90))
+    d.rounded_rectangle([96, 196, 176, 300], 14, fill=(206, 84, 96))
+    d.rectangle([104, 178, 168, 198], fill=(120, 78, 44))
+    d.rounded_rectangle([250, 222, 348, 300], 12, fill=(96, 150, 190))
+    d.arc([330, 232, 392, 292], start=270, end=90, fill=(96, 150, 190),
+          width=14)
+    # counter top and front
+    d.rectangle([0, 660, SIZE, 712], fill=COUNTER)
+    d.rectangle([0, 712, SIZE, SIZE], fill=COUNTER_EDGE)
+    for x in range(64, SIZE, 170):
+        d.line([(x, 724), (x, SIZE)], fill=(166, 126, 84), width=5)
+    # crumb trail behind the prize
+    for (px, py, pr) in [(120, 742, 13), (206, 726, 10), (300, 748, 15),
+                         (402, 730, 9), (492, 752, 12)]:
+        blob(d, [px - pr, py - pr, px + pr, py + pr], CRUST_LIGHT)
+    # soft shadows
+    blob(d, [96, 800, 560, 884], (196, 158, 112))
+    blob(d, [560, 806, 952, 880], (196, 158, 112))
+    # the giant croissant, then the rope, then the thief
+    croissant(d, 330, 690)
+    d.line([(560, 640), (742, 612)], fill=(150, 112, 70), width=13)
+    d.line([(560, 664), (736, 652)], fill=(176, 136, 88), width=11)
+    hamster(d, 756, 646)
+    # motion swooshes
+    for (mx, my) in [(596, 470), (640, 530), (600, 590)]:
+        d.arc([mx, my, mx + 150, my + 56], start=100, end=250,
+              fill=(150, 180, 168), width=9)
+    return img
+
+
+def main():
+    out_dir = Path(os.getenv("MAKEFUN_OUTPUT_DIR") or "/output")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    draw_scene().save(out_dir / "entry.png", format="PNG")
+
+
+if __name__ == "__main__":
+    main()
